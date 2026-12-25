@@ -361,6 +361,9 @@ body.booked{overflow:hidden}
 body.tv>header,body.tv .cfgbar,body.tv .log,body.tv .notv{display:none!important}
 #dlg.warm #card::before{content:"🧪 Testfrage – hier gibt es noch keine Punkte";display:block;margin:-4px auto 12px;width:max-content;max-width:100%;background:var(--gold);color:#4a0711;font-weight:800;border-radius:999px;padding:6px 18px;font-size:clamp(15px,1.6vw,22px)}
 body.tv .wrap{max-width:none;padding:0 2.5vw}
+/* Fernseh-Modus: Startbildschirm, Fragekarte, Joy und Regelbuch wachsen auf großen Bildschirmen mit */
+@media(min-width:2100px) and (min-height:1150px){body.tv .start,body.tv #dlg,body.tv #joyov>*,body.tv #book>*{zoom:1.4}}
+@media(min-width:2900px) and (min-height:1600px){body.tv .start,body.tv #dlg,body.tv #joyov>*,body.tv #book>*{zoom:1.9}}
 .onl{text-align:center;font-weight:700;color:var(--gold);margin:6px auto 10px;font-size:clamp(15px,1.4vw,20px)}
 .stage figure.on figcaption span::after{content:" 📱";}
 .stage figure.on figcaption span{outline:3px solid var(--gold);outline-offset:2px}
@@ -849,8 +852,7 @@ function renderSetup(){
     <div class="reels">${[0,1,2].map(k=>`<div class="reel" id="r${i}${k}">${drawn?figure(drawn[i].chars[k])+`<span class="rn">${CH[drawn[i].chars[k]].name}</span>`:'<span>?</span>'}</div>`).join('')}</div>
     <p class="mem" id="mem${i}" aria-live="polite">${esc(mem(drawn?.[i]))}</p></div>`}).join('')}</div>
   <div class="nrnd" role="group" aria-label="Anzahl Runden"><span>Wie viele Runden?</span>${[2,3].map(n=>`<button type="button" data-nr="${n}" class="${maxRounds()===n?'sel':''}" aria-pressed="${maxRounds()===n}">${n} Runden</button>`).join('')}<small>Runde 3 kannst du auch nach Runde 2 noch dazunehmen oder weglassen.</small></div>
-  <div class="row" style="justify-content:center"><button type="button" class="p" id="go" ${drawn?'':'disabled'}>${st.teams.length?'Los geht\'s':'Spiel starten'}</button></div>
-  <p class="note" style="text-align:center">Du spielst mit und willst nur deine Antworten eingeben? <button type="button" id="toPlayer">Mit dem Handy mitspielen</button></p></section>`;
+  <div class="row" style="justify-content:center"><button type="button" class="p" id="go" ${drawn?'':'disabled'}>${st.teams.length?'Los geht\'s':'Spiel starten'}</button></div></section>`;
   armSetupMusic();updOnl();
 }
 /* Auslosen: Elch, Engel, Wichtel je Team. Frieda und Luca nie im selben Team. */
