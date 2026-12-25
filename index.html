@@ -800,6 +800,7 @@ const hash=s=>{let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.im
 function render(){
   document.body.classList.toggle('pl',mode==='player');
   if(mode==='player'){renderPlayer();return}
+  setTimeout(pushHost,0);
   if(!st.teams.length){renderSetup();return}
   if(!st.sp){assignSurprises();save()}else{const b=fixSpRounds(),a=ensureXtip();if(a||b)save()}
   const rnd=st.round??1,rounds=edit?[...new Set(data.cats.map(c=>c.round??1))].sort():playRounds();
@@ -853,7 +854,7 @@ function renderSetup(){
     <p class="mem" id="mem${i}" aria-live="polite">${esc(mem(drawn?.[i]))}</p></div>`}).join('')}</div>
   <div class="nrnd" role="group" aria-label="Anzahl Runden"><span>Wie viele Runden?</span>${[2,3].map(n=>`<button type="button" data-nr="${n}" class="${maxRounds()===n?'sel':''}" aria-pressed="${maxRounds()===n}">${n} Runden</button>`).join('')}<small>Runde 3 kannst du auch nach Runde 2 noch dazunehmen oder weglassen.</small></div>
   <div class="row" style="justify-content:center"><button type="button" class="p" id="go" ${drawn?'':'disabled'}>${st.teams.length?'Los geht\'s':'Spiel starten'}</button></div></section>`;
-  armSetupMusic();updOnl();
+  armSetupMusic();setTimeout(pushHost,0);updOnl();
 }
 /* Auslosen: Elch, Engel, Wichtel je Team. Frieda und Luca nie im selben Team. */
 function doDraw(){
@@ -1506,7 +1507,7 @@ function showData(){
 /* ---------- Phones (room) ---------- */
 function players(){return peers.filter(p=>!p.sameTab&&p.kind==='viewer'&&p.presence?.role==='player'&&Number.isInteger(p.presence.team))}
 function host(){let b=null;for(const p of peers){if(p.sameTab||p.presence?.role!=='host')continue;if(!b||p.updatedAt>b.updatedAt)b=p}return b?.presence||null}
-function hostState(){const q=liveQ;return {role:'host',teams:st.teams.map(t=>({n:String(t.name).slice(0,60),s:t.score,c:charsOf(t),k:String(t.theme||'').slice(0,20)})),tu:st.teams.length?st.turn%st.teams.length:0,r:st.round??1,tl:st.teams.map((t,i)=>tipsLeft(i)),q:q&&q.q?{id:q.id,w:warm||undefined,j:jokerPres(q),tl:NOJOKER.includes(q.type)||warm?null:st.teams.map((t,i)=>tipsLeft(i)),sp:surpriseOf(q.id),c:String(data.cats[cur.ci]?.name||'').slice(0,80),p:q.pts,t:String(q.q).slice(0,900),y:q.type,o:accepting,x:q.type==='aktion'?String(q.secret||'').slice(0,300):'',m:(()=>{const sh=shape(q.type,q.opts);return sh?{L:(sh.L||[]).map(x=>x.slice(0,120)),R:sh.R.map(x=>x.slice(0,120))}:null})()}:null}}
+function hostState(){const q=liveQ;return {role:'host',su:document.querySelector('#app .start')?1:undefined,teams:st.teams.map(t=>({n:String(t.name).slice(0,60),s:t.score,c:charsOf(t),k:String(t.theme||'').slice(0,20)})),tu:st.teams.length?st.turn%st.teams.length:0,r:st.round??1,tl:st.teams.map((t,i)=>tipsLeft(i)),q:q&&q.q?{id:q.id,w:warm||undefined,j:jokerPres(q),tl:NOJOKER.includes(q.type)||warm?null:st.teams.map((t,i)=>tipsLeft(i)),sp:surpriseOf(q.id),c:String(data.cats[cur.ci]?.name||'').slice(0,80),p:q.pts,t:String(q.q).slice(0,900),y:q.type,o:accepting,x:q.type==='aktion'?String(q.secret||'').slice(0,300):'',m:(()=>{const sh=shape(q.type,q.opts);return sh?{L:(sh.L||[]).map(x=>x.slice(0,120)),R:sh.R.map(x=>x.slice(0,120))}:null})()}:null}}
 function pushHost(){if(room&&mode==='host')room.presence(hostState()).catch(()=>{})}
 function sync(){if(!room)return;if(mode==='host'){room.presence({name:null,team:null,qid:null,ans:null,at:null}).catch(()=>{});pushHost()}else room.presence({role:'player',name:pl.name||null,team:pl.team>=0?pl.team:null,teams:null,q:null}).catch(()=>{})}
 function diagTxt(){if(!GH)return '';const st=room?.status?.();return `Spielcode ${RID} · Server: ${!room?'lädt …':st==='on'?'verbunden':st==='off'?'nicht erreichbar'+(room?.err?.()?' ('+room.err()+')':''):st==='dup'?'doppelt geöffnet':'verbinde …'}${mode==='player'?' · Spielleitung: '+(host()?'gefunden':'nicht gefunden'):''}`}
@@ -1552,9 +1553,10 @@ function renderPlayer(){renderPlayer0();document.body.classList.toggle('pgame',!
 function renderPlayer0(){
   const h=host(),teams=Array.isArray(h?.teams)?h.teams:[];
   if(!room){$('app').innerHTML=`<section class="setup"><h2>Mitspielen</h2><p class="note">${roomState==='off'&&GH?'Verbindung zum Laptop gerade nicht möglich. Bitte prüfen, ob die Quiz-Seite am Laptop offen ist, und diese Seite neu laden.':roomState==='off'?'Keine Verbindung zum Spiel möglich. Dieses Handy hat keinen Zugang zum Spiel. Mitspielen können nur Handys, die mit dem Claude-Konto der Spielleitung angemeldet sind. Schreibt eure Antworten auf Papier oder gebt sie auf dem Handy eines Teammitglieds ein, das verbunden ist.':'Verbinde mit dem Spiel …'}</p></section>`;return}
+  if(h?.su&&pl.name&&pl.team>=0)pl={name:pl.name,team:-1,wait:true};
   if(pl.wait&&pl.name){
     const cid=idOf(pl.name),ti=teams.findIndex(t=>Array.isArray(t.c)&&t.c.includes(cid));
-    if(ti>=0){pl={name:pl.name,team:ti};try{localStorage.setItem('wq-player',JSON.stringify(pl))}catch{}pKey='';sync()}
+    if(ti>=0&&!h?.su){pl={name:pl.name,team:ti};try{localStorage.setItem('wq-player',JSON.stringify(pl))}catch{}pKey='';sync()}
     else if(!teams.length||cid){if(pKey!=='wait'){pKey='wait';pApp(`<section class="setup"><h2>Hallo ${esc(pl.name)}!</h2><p>Du bist angemeldet. ${h?'Die Spielleitung ist verbunden, lost aber gerade noch die Teams aus.':'Warte auf die Spielleitung …'}</p><p class="note">Sobald am Laptop das Quiz offen ist und die Teams ausgelost sind, geht es hier automatisch weiter. Du musst nichts mehr tun.</p><div class="row"><button type="button" id="pChange">Figur ändern</button></div><p class="note pdiag">${diagTxt()}</p></section>`)}else{const x=$('app').querySelector('p');if(x)x.textContent='Du bist angemeldet. '+(h?'Die Spielleitung ist verbunden, lost aber gerade noch die Teams aus.':'Warte auf die Spielleitung …')}return}
     else pl={...pl,wait:false}}
   if(!(pl.team>=0)||!pl.name){
@@ -1659,7 +1661,7 @@ function openBook(){
       ${st.teams.slice(0,2).map(t=>`<div class="bteam">${av(t,'')}<div><b>${themeOf(t,st.teams.indexOf(t)).i} ${esc(t.name)}</b><span>${esc(andList(charsOf(t).map(id=>CH[id].name)))}</span></div></div>`).join('')}${GOK.santa?`<img class="btree" src="${GOK.santa}" alt="Der Weihnachtsmann">`:`<div class="btree">${TREE}</div>`}</div></div></div>
     <div class="bookbar"><button type="button" id="bookAgain">Nochmal vorlesen</button><button type="button" class="g" id="bookGo">Los geht’s!</button></div>`;
   el.hidden=false;document.body.classList.add('booked');
-  requestAnimationFrame(()=>requestAnimationFrame(()=>el.querySelector('.book').classList.add('open')));
+  requestAnimationFrame(()=>requestAnimationFrame(()=>el.querySelector('.book')?.classList.add('open')));
   setTimeout(()=>{if(run===bookRun&&!el.hidden)readRules()},matchMedia('(prefers-reduced-motion: reduce)').matches?300:1900);
   $('bookGo').focus({preventScroll:true});
 }
