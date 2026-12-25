@@ -1407,10 +1407,10 @@ document.addEventListener('click',async e=>{
       else if(b.dataset.theme){const [i,k]=b.dataset.theme.split(':'),j=+i,h=THEMES.find(x=>x.k===k);pickTheme[j]=k;
       document.querySelectorAll('[data-theme]').forEach(x=>{const [a,kk]=x.dataset.theme.split(':');x.classList.toggle('sel',kk===pickTheme[+a]);x.disabled=kk===pickTheme[1-a]});
       const p=$('tp'+j);p.style.setProperty('--tc',h.c);p.style.setProperty('--t1',h.a);p.style.setProperty('--t2',h.b)}
-    else if(b.dataset.ptip){const h=host(),q=h?.q,box=$('ptip');if(!q||!box)return;const v=b.dataset.ptip;if(v==='arm')pTipArm=q.id;else if(v==='no')pTipArm=null;else if(v==='ok'&&room){pTipArm=null;pTipAsk=q.id;room.presence({tip:{q:q.id,at:Date.now()}}).catch(()=>{});setTimeout(()=>{if(pTipAsk===q.id){pTipAsk=null;const x=$('ptip');if(x&&host()?.q?.id===q.id)x.innerHTML=pTipHtml(host())}},8000)}box.innerHTML=pTipHtml(h)}else if(b.dataset.pick){const c=CH[b.dataset.pick];$('pName').value=c.name;const ti=(host()?.teams||[]).findIndex(t=>Array.isArray(t.c)&&t.c.includes(c.id));if(ti>=0)$('pTeam').value=ti;document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('sel',x===b))}else if(b.dataset.rnd){st.round=+b.dataset.rnd;save();render()}else if(b.dataset.opt!=null)sendAns(b.dataset.opt);else if(b.dataset.ord){const L=b.dataset.ord,i=pOrder.indexOf(L);i>=0?pOrder.splice(i,1):pOrder.push(L);pKey='';renderPlayer()}break;
+    else if(b.dataset.ptip){const h=host(),q=h?.q,box=$('ptip');if(!q||!box)return;const v=b.dataset.ptip;if(v==='arm')pTipArm=q.id;else if(v==='no')pTipArm=null;else if(v==='ok'&&room){pTipArm=null;pTipAsk=q.id;room.presence({tip:{q:q.id,at:Date.now()}}).catch(()=>{});setTimeout(()=>{if(pTipAsk===q.id){pTipAsk=null;const x=$('ptip');if(x&&host()?.q?.id===q.id)x.innerHTML=pTipHtml(host())}},8000)}box.innerHTML=pTipHtml(h)}else if(b.dataset.pick){const c=CH[b.dataset.pick];$('pName').value=c.name;if($('pErr'))$('pErr').textContent='';document.querySelectorAll('[data-pick]').forEach(x=>x.classList.toggle('sel',x===b))}else if(b.dataset.rnd){st.round=+b.dataset.rnd;save();render()}else if(b.dataset.opt!=null)sendAns(b.dataset.opt);else if(b.dataset.ord){const L=b.dataset.ord,i=pOrder.indexOf(L);i>=0?pOrder.splice(i,1):pOrder.push(L);pKey='';renderPlayer()}break;
     case 'toPlayer':setMode('player');break;
     case 'toHost':setMode('host');break;
-    case 'pJoin':{const n=$('pName').value.trim(),t=+$('pTeam').value;if(!n){$('pErr').textContent='Bitte tippe zuerst auf deine Figur.';break}if(!(t>=0)&&!idOf(n)&&(host()?.teams||[]).length){$('pErr').textContent='Bitte wähle dein Team.';break}pl=t>=0?{name:n.slice(0,40),team:t}:{name:n.slice(0,40),team:-1,wait:true};try{localStorage.setItem('wq-player',JSON.stringify(pl))}catch{}pKey='';sync();renderPlayer();break}
+    case 'pJoin':{const n=$('pName').value.trim();if(!n||!idOf(n)){$('pErr').textContent='Bitte tippe zuerst auf deine Figur.';break}pl={name:n.slice(0,40),team:-1,wait:true};try{localStorage.setItem('wq-player',JSON.stringify(pl))}catch{}pKey='';sync();renderPlayer();break}
     case 'pChange':pl={...pl,team:-1,wait:false};pKey='';renderPlayer();break;
     case 'pSecret':{const h=host();if(!h?.q||!room)break;pSecretQ=h.q.id;room.presence({perf:h.q.id}).catch(()=>{});pKey='';renderPlayer();break}
     case 'pZu':{const n=+b.dataset.n;sendAns(Array.from({length:n},(_,i)=>(i+1)+($('pz'+i)?.value||'?')).join(' '));break}
@@ -1556,10 +1556,10 @@ function renderPlayer0(){
   if(!(pl.team>=0)||!pl.name){
     pKey='join';
     $('app').innerHTML=`<section class="setup"><h2>Mitspielen</h2>
-    <p class="note">${h?'✓ Spielleitung verbunden.':'Spielleitung noch nicht gefunden. Du kannst trotzdem schon beitreten – dein Team wird automatisch zugeordnet, sobald das Quiz am Laptop läuft.'}</p>
+    <p class="note" id="pHostNote">${h?'✓ Spielleitung verbunden.':'Spielleitung noch nicht gefunden. Du kannst trotzdem schon beitreten.'}</p>
     <p class="note">Tippe auf deine Figur:</p><div class="pick">${CHARS.map(c=>`<button type="button" data-pick="${c.id}" class="${idOf(pl.name)===c.id?'sel':''}">${figure(c.id,'','20 0 100 100')}<span>${c.name}</span></button>`).join('')}</div>
-    <label for="pName">Dein Name</label><input id="pName" value="${esc(pl.name)}" autocomplete="given-name">
-    <label for="pTeam">Dein Team</label><select id="pTeam">${teams.length?teams.map((t,i)=>`<option value="${i}">${esc(t.n)}</option>`).join(''):'<option value="-1">noch keine Teams</option>'}</select>
+    <input type="hidden" id="pName" value="${esc(idOf(pl.name)?pl.name:'')}">
+    <p class="note">Dein Team musst du nicht wählen: Die Spielleitung lost die Teams aus, danach geht es hier automatisch weiter.</p>
     <p class="note" id="pErr" aria-live="polite"></p>
     <div class="row"><button type="button" class="p" id="pJoin">Beitreten</button><button type="button" id="toHost">Ich bin die Spielleitung</button></div></section>`;
     return}
@@ -1621,7 +1621,7 @@ function onlIds(){const s=new Set();for(const p of peers){const r=p.presence;if(
 function onlTxt(){if(!room)return '';const ids=onlIds();return ids.size?`📱 Mit dem Handy dabei: ${CHARS.filter(c=>ids.has(c.id)).map(c=>esc(c.name)).join(', ')} (${ids.size} von ${CHARS.length})`:'📱 Noch kein Handy verbunden. QR-Code unten scannen.'}
 function updOnl(){const ids=onlIds();document.querySelectorAll('.stage figure[data-ch]').forEach(f=>f.classList.toggle('on',ids.has(f.dataset.ch)));document.querySelectorAll('.onl').forEach(el=>el.innerHTML=onlTxt())}
 function onRoom(){
-  if(mode==='player'){if(pKey!=='join'||!$('pName'))renderPlayer();else{const h=host(),s=$('pTeam');if(h&&s&&s.options.length!==(h.teams||[]).length)renderPlayer()}}
+  if(mode==='player'){if(pKey!=='join'||!$('pName'))renderPlayer();else{const n=$('pHostNote');if(n)n.textContent=host()?'✓ Spielleitung verbunden.':'Spielleitung noch nicht gefunden. Du kannst trotzdem schon beitreten.'}}
   else{const sEl=$('scores');if(sEl&&st.teams.length)sEl.innerHTML=scoresHtml();checkTipReq();renderLive();updOnl()}
   conn();
 }
