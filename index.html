@@ -361,6 +361,9 @@ body.booked{overflow:hidden}
 body.tv>header,body.tv .cfgbar,body.tv .log,body.tv .notv{display:none!important}
 #dlg.warm #card::before{content:"🧪 Testfrage – hier gibt es noch keine Punkte";display:block;margin:-4px auto 12px;width:max-content;max-width:100%;background:var(--gold);color:#4a0711;font-weight:800;border-radius:999px;padding:6px 18px;font-size:clamp(15px,1.6vw,22px)}
 body.tv .wrap{max-width:none;padding:0 2.5vw}
+.onl{text-align:center;font-weight:700;color:var(--gold);margin:6px auto 10px;font-size:clamp(15px,1.4vw,20px)}
+.stage figure.on figcaption span::after{content:" 📱";}
+.stage figure.on figcaption span{outline:3px solid var(--gold);outline-offset:2px}
 /* Fernseh-Modus: Brett füllt den Bildschirm, 4 Reihen à 5 Geschenke */
 body.tv .boardrow{grid-template-columns:minmax(0,1fr) clamp(170px,13vw,460px);gap:2vw}
 body.tv .boardrow .qgrid{grid-template-columns:repeat(5,minmax(0,1fr));gap:max(28px,3.2vh) 1.3vw;margin:max(24px,2.6vh) 0 max(18px,2vh)}
@@ -837,7 +840,8 @@ function renderSetup(){
   const mem=d=>d?d.chars.map(id=>CH[id].name).join(', '):'';
   $('app').innerHTML=`<section class="start">
   ${GOK.titel?`<img class="titleimg" src="${GOK.titel}" alt="Weihnachtsquiz">`:''}
-  <div class="stage">${CHARS.map((c,i)=>`${i===3?TREE:''}<figure style="--d:${(i*-.47).toFixed(2)}s">${figure(c.id,'anim')}<figcaption><span>${c.name}</span></figcaption></figure>`).join('')}</div>
+  <div class="stage">${CHARS.map((c,i)=>`${i===3?TREE:''}<figure data-ch="${c.id}" style="--d:${(i*-.47).toFixed(2)}s">${figure(c.id,'anim')}<figcaption><span>${c.name}</span></figcaption></figure>`).join('')}</div>
+  <p class="onl" id="onl" aria-live="polite">${onlTxt()}</p>
   <div class="drawbar"><button type="button" class="g" id="draw">${drawn?'Nochmal losen':'Teams auslosen'}</button><p class="note">Jedes Team bekommt einen Elch, einen Engel und einen Wichtel.</p></div>
   <div class="tdraw">${[0,1].map(i=>{const h=THEMES.find(x=>x.k===pickTheme[i]);return `<div class="tpanel" id="tp${i}" style="--tc:${h.c};--t1:${h.a};--t2:${h.b}"><label>Teamname</label>
     <div class="thm" role="group" aria-label="Teamname Team ${i+1}">${THEMES.map(x=>`<button type="button" data-theme="${i}:${x.k}" style="--ha:${x.a};--hb:${x.b};--hc:${x.c}" class="${x.k===pickTheme[i]?'sel':''}" ${x.k===pickTheme[1-i]?'disabled':''}>${x.i} ${esc(x.n.replace('Team ',''))}</button>`).join('')}</div>
@@ -847,7 +851,7 @@ function renderSetup(){
   <div class="row" style="justify-content:center"><button type="button" class="p" id="go" ${drawn?'':'disabled'}>${st.teams.length?'Weiterspielen':'Spiel starten'}</button></div>
   ${qrBox()}
   <p class="note" style="text-align:center">Du spielst mit und willst nur deine Antworten eingeben? <button type="button" id="toPlayer">Mit dem Handy mitspielen</button></p></section>`;
-  armSetupMusic();
+  armSetupMusic();updOnl();
 }
 /* Auslosen: Elch, Engel, Wichtel je Team. Frieda und Luca nie im selben Team. */
 function doDraw(){
@@ -1139,7 +1143,7 @@ function mkPeerRoom(){
     onPeers(f){fn=f;setTimeout(emit,0)},status:()=>status}}
 function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true,alt:'QR-Code zum Quiz'})}catch{return ''}}
 function qrBox(){return `<div class="qrbox">${qrSvg(APP_URL)}<div><b>Handys verbinden</b><p>${GH?'Jeder scannt den QR-Code mit der Handy-Kamera und wählt seine Figur. Keine Anmeldung nötig. Am besten sind alle im selben WLAN wie der Laptop.':'Ein Handy pro Team. Öffnet der QR-Code nur die Claude-App: Link im Browser (Safari/Chrome) eintippen, dort bei Claude anmelden, „Mit dem Handy mitspielen“ tippen.'}</p><p class="qrurl">${APP_URL.replace('https://','')}</p></div></div>`}
-function showQR(){stopAll();$('card').innerHTML=`<h2>Handys verbinden</h2>${qrBox()}<p class="note" style="text-align:center">${GH?'Verbunden: '+players().length+' Handy(s). Laptop-Seite bitte offen lassen, sonst bricht die Verbindung ab.':'Verbinden können sich nur Personen, die du zu diesem Quiz eingeladen hast.'}</p><div class="row" style="justify-content:center"><button type="button" id="close">Schließen</button></div>`;if(!$('dlg').open)$('dlg').showModal()}
+function showQR(){stopAll();$('card').innerHTML=`<h2>Handys verbinden</h2>${qrBox()}<p class="onl">${onlTxt()}</p><p class="note" style="text-align:center">${GH?'Laptop-Seite bitte offen lassen, sonst bricht die Verbindung ab.':'Verbinden können sich nur Personen, die du zu diesem Quiz eingeladen hast.'}</p><div class="row" style="justify-content:center"><button type="button" id="close">Schließen</button></div>`;if(!$('dlg').open)$('dlg').showModal()}
 
 /* ---------- Grafiken aus Canva (Platzhalter) ----------
    Liegen diese Dateien im Artifact, werden sie statt der gezeichneten Figuren gezeigt. */
@@ -1503,7 +1507,7 @@ function hostState(){const q=liveQ;return {role:'host',teams:st.teams.map(t=>({n
 function pushHost(){if(room&&mode==='host')room.presence(hostState()).catch(()=>{})}
 function sync(){if(!room)return;if(mode==='host'){room.presence({name:null,team:null,qid:null,ans:null,at:null}).catch(()=>{});pushHost()}else room.presence({role:'player',name:pl.name||null,team:pl.team>=0?pl.team:null,teams:null,q:null}).catch(()=>{})}
 function conn(){const el=$('conn');if(mode!=='host'){el.textContent='';return}
-  el.textContent=roomState==='off'?'Handy-Eingabe auf diesem Gerät nicht verfügbar':roomState==='wait'||room?.status?.()==='wait'?'Handy-Verbindung wird aufgebaut …':room?.status?.()==='off'?'Verbindungsdienst nicht erreichbar – Internet prüfen':`Handys verbunden: ${players().length}`}
+  el.textContent=roomState==='off'?'Handy-Eingabe auf diesem Gerät nicht verfügbar':roomState==='wait'||room?.status?.()==='wait'?'Handy-Verbindung wird aufgebaut …':room?.status?.()==='off'?'Verbindungsdienst nicht erreichbar – Internet prüfen':`Handys verbunden: ${onlIds().size}`}
 function renderLive(){
   const el=$('live');if(!el)return;
   if(!liveQ||!room){el.hidden=true;return}
@@ -1612,9 +1616,13 @@ function pTipHtml(h){const q=h?.q,tl=Array.isArray(q?.tl)?q.tl:Array.isArray(h?.
 
 function pApp(h){$('app').innerHTML=h;bindCanvas()}
 function sendAns(v,d=null){const h=host();if(!h?.q||!room)return;pSent={qid:h.q.id,ans:String(v).slice(0,300)};room.presence({role:'player',name:pl.name,team:pl.team,qid:pSent.qid,ans:pSent.ans,d,at:Date.now()}).catch(()=>{});if(!d){pKey='';renderPlayer()}else{const m=$('pMsg');if(m)m.textContent='Gesendet. Du kannst weitermalen und erneut senden.'}}
+/* Wer ist schon per Handy dabei? */
+function onlIds(){const s=new Set();for(const p of peers){const r=p.presence;if(p.sameTab||r?.role!=='player'||!r.name)continue;const id=idOf(r.name);if(id)s.add(id)}return s}
+function onlTxt(){if(!room)return '';const ids=onlIds();return ids.size?`📱 Mit dem Handy dabei: ${CHARS.filter(c=>ids.has(c.id)).map(c=>esc(c.name)).join(', ')} (${ids.size} von ${CHARS.length})`:'📱 Noch kein Handy verbunden. QR-Code unten scannen.'}
+function updOnl(){const ids=onlIds();document.querySelectorAll('.stage figure[data-ch]').forEach(f=>f.classList.toggle('on',ids.has(f.dataset.ch)));document.querySelectorAll('.onl').forEach(el=>el.innerHTML=onlTxt())}
 function onRoom(){
   if(mode==='player'){if(pKey!=='join'||!$('pName'))renderPlayer();else{const h=host(),s=$('pTeam');if(h&&s&&s.options.length!==(h.teams||[]).length)renderPlayer()}}
-  else{const sEl=$('scores');if(sEl&&st.teams.length)sEl.innerHTML=scoresHtml();checkTipReq();renderLive()}
+  else{const sEl=$('scores');if(sEl&&st.teams.length)sEl.innerHTML=scoresHtml();checkTipReq();renderLive();updOnl()}
   conn();
 }
 (async()=>{
