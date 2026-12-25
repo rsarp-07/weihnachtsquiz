@@ -1106,29 +1106,37 @@ const APP_URL=GH?location.origin+location.pathname+'?r='+RID+'#spieler':'https:/
 function peerRoom(){return new Promise(res=>{
   const sc=document.createElement('script');sc.src='peerjs.min.js';sc.onerror=()=>res(null);sc.onload=()=>res(mkPeerRoom());document.head.appendChild(sc)})}
 function mkPeerRoom(){
+  /* Direktverbindung (WebRTC), wenn möglich; sonst Weiterleitung über den Vermittlungsserver */
   const isHost=mode==='host',HID='wq-weihnachtsquiz-'+RID,ps=new URLSearchParams(location.search).get('ps');
   const opt=ps?{host:ps.split(':')[0],port:+ps.split(':')[1]||9000,path:'/',secure:false}:{};
-  let me={},fn=null,onEnd=null,peer=null,hostConn=null,hostPeer=null;const conns=new Map();
-  const emit=()=>{if(!fn)return;fn({peers:isHost?[...conns.values()].filter(c=>c.p).map(c=>({kind:'viewer',sameTab:false,presence:c.p,updatedAt:c.at})):hostPeer?[hostPeer]:[]})};
-  const send=(c,m)=>{try{if(c.open)c.send(m)}catch{}};
+  let me={},fn=null,peer=null,hostConn=null,hostPeer=null,hostSeen=0;const conns=new Map();
+  const emit=()=>{if(!fn)return;const now=Date.now();
+    fn({peers:isHost?[...conns.values()].filter(e=>e.p&&(e.c?.open||now-e.seen<35000)).map(e=>({kind:'viewer',sameTab:false,presence:e.p,updatedAt:e.at})):hostPeer&&(hostConn?.open||now-hostSeen<35000)?[hostPeer]:[]})};
+  const relay=(dst,m)=>{try{if(peer?.socket&&peer.open)peer.socket.send({type:'CANDIDATE',payload:{wq:m},dst})}catch{}};
+  const send=(id,c,m)=>{try{if(c&&c.open){c.send(m);return}}catch{}relay(id,m)};
+  function fromPlayer(id,m,c){if(!m||m.t!=='p'||!m.p||typeof m.p!=='object')return;
+    let e=conns.get(id);if(!e){e={c:null,p:null,at:0,seen:0};conns.set(id,e)}
+    if(c)e.c=c;const fresh=!e.p;e.p={...m.p,role:'player'};e.at=e.seen=Date.now();if(fresh||m.hi)send(id,e.c,{t:'h',p:me});emit()}
+  function fromHost(m){if(!m||m.t!=='h'||!m.p||typeof m.p!=='object')return;hostSeen=Date.now();hostPeer={kind:'viewer',sameTab:false,presence:{...m.p,role:'host'},updatedAt:hostSeen};emit()}
   function start(){
     peer=isHost?new Peer(HID,opt):new Peer(opt);
-    peer.on('open',()=>{if(!isHost)dial()});
+    peer.on('open',()=>{status='on';conn();
+      peer.socket.on('message',x=>{if(x&&x.type==='CANDIDATE'&&x.payload&&x.payload.wq&&x.src){if(isHost)fromPlayer(x.src,x.payload.wq,null);else if(x.src===HID)fromHost(x.payload.wq)}});
+      if(!isHost){relay(HID,{t:'p',p:me,hi:1});dial()}});
     peer.on('connection',c=>{if(!isHost){c.close();return}
-      const e={c,p:null,at:0};conns.set(c.peer,e);
-      c.on('open',()=>send(c,{t:'h',p:me}));
-      c.on('data',m=>{if(m&&m.t==='p'&&m.p&&typeof m.p==='object'){e.p={...m.p,role:'player'};e.at=Date.now();emit()}});
-      c.on('close',()=>{if(conns.get(c.peer)===e){conns.delete(c.peer);emit()}});c.on('error',()=>{})});
-    peer.on('error',err=>{if(err.type==='unavailable-id'){peer.destroy();setTimeout(start,4000)}else if(err.type==='peer-unavailable'){setTimeout(dial,3000)}else if(['network','server-error','socket-error','socket-closed'].includes(err.type)){peer.destroy();setTimeout(start,4000)}});
+      c.on('data',m=>fromPlayer(c.peer,m,c));
+      c.on('close',()=>{const e=conns.get(c.peer);if(e&&e.c===c)e.c=null});c.on('error',()=>{})});
+    peer.on('error',err=>{if(err.type==='peer-unavailable'){if(!isHost)setTimeout(dial,4000)}else if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(err.type)){status='off';conn();try{peer.destroy()}catch{}setTimeout(start,4000)}});
     peer.on('disconnected',()=>{try{peer.reconnect()}catch{}})}
-  function dial(){if(isHost||!peer||peer.destroyed)return;
+  function dial(){if(isHost||!peer||peer.destroyed||hostConn?.open)return;
     const c=peer.connect(HID,{reliable:true});hostConn=c;
-    c.on('open',()=>send(c,{t:'p',p:me}));
-    c.on('data',m=>{if(m&&m.t==='h'&&m.p&&typeof m.p==='object'){hostPeer={kind:'viewer',sameTab:false,presence:{...m.p,role:'host'},updatedAt:Date.now()};emit()}});
-    c.on('close',()=>{if(hostConn===c){hostConn=null;hostPeer=null;emit();setTimeout(dial,2500)}});c.on('error',()=>{})}
-  start();
-  return {presence(patch){me={...me,...patch};if(isHost)for(const e of conns.values())send(e.c,{t:'h',p:me});else if(hostConn)send(hostConn,{t:'p',p:me});return Promise.resolve()},
-    onPeers(f,end){fn=f;onEnd=end;setTimeout(emit,0)}}}
+    c.on('open',()=>send(HID,c,{t:'p',p:me}));
+    c.on('data',m=>fromHost(m));
+    c.on('close',()=>{if(hostConn===c){hostConn=null;setTimeout(dial,5000)}});c.on('error',()=>{})}
+  let status='wait';start();
+  setInterval(()=>{if(isHost){for(const [id,e] of conns)if(e.p&&!e.c?.open)relay(id,{t:'h',p:me});const now=Date.now();for(const [id,e] of conns)if(!e.c?.open&&now-e.seen>60000)conns.delete(id)}else send(HID,hostConn,{t:'p',p:me});emit()},10000);
+  return {presence(patch){me={...me,...patch};if(isHost){for(const [id,e] of conns)if(e.p)send(id,e.c,{t:'h',p:me})}else send(HID,hostConn,{t:'p',p:me});return Promise.resolve()},
+    onPeers(f){fn=f;setTimeout(emit,0)},status:()=>status}}
 function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true,alt:'QR-Code zum Quiz'})}catch{return ''}}
 function qrBox(){return `<div class="qrbox">${qrSvg(APP_URL)}<div><b>Handys verbinden</b><p>${GH?'Jeder scannt den QR-Code mit der Handy-Kamera und wählt seine Figur. Keine Anmeldung nötig. Am besten sind alle im selben WLAN wie der Laptop.':'Ein Handy pro Team. Öffnet der QR-Code nur die Claude-App: Link im Browser (Safari/Chrome) eintippen, dort bei Claude anmelden, „Mit dem Handy mitspielen“ tippen.'}</p><p class="qrurl">${APP_URL.replace('https://','')}</p></div></div>`}
 function showQR(){stopAll();$('card').innerHTML=`<h2>Handys verbinden</h2>${qrBox()}<p class="note" style="text-align:center">${GH?'Verbunden: '+players().length+' Handy(s). Laptop-Seite bitte offen lassen, sonst bricht die Verbindung ab.':'Verbinden können sich nur Personen, die du zu diesem Quiz eingeladen hast.'}</p><div class="row" style="justify-content:center"><button type="button" id="close">Schließen</button></div>`;if(!$('dlg').open)$('dlg').showModal()}
@@ -1495,7 +1503,7 @@ function hostState(){const q=liveQ;return {role:'host',teams:st.teams.map(t=>({n
 function pushHost(){if(room&&mode==='host')room.presence(hostState()).catch(()=>{})}
 function sync(){if(!room)return;if(mode==='host'){room.presence({name:null,team:null,qid:null,ans:null,at:null}).catch(()=>{});pushHost()}else room.presence({role:'player',name:pl.name||null,team:pl.team>=0?pl.team:null,teams:null,q:null}).catch(()=>{})}
 function conn(){const el=$('conn');if(mode!=='host'){el.textContent='';return}
-  el.textContent=roomState==='off'?'Handy-Eingabe auf diesem Gerät nicht verfügbar':roomState==='wait'?'Handy-Verbindung wird aufgebaut …':`Handys verbunden: ${players().length}`}
+  el.textContent=roomState==='off'?'Handy-Eingabe auf diesem Gerät nicht verfügbar':roomState==='wait'||room?.status?.()==='wait'?'Handy-Verbindung wird aufgebaut …':room?.status?.()==='off'?'Verbindungsdienst nicht erreichbar – Internet prüfen':`Handys verbunden: ${players().length}`}
 function renderLive(){
   const el=$('live');if(!el)return;
   if(!liveQ||!room){el.hidden=true;return}
