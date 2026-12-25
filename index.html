@@ -815,7 +815,7 @@ function render(){
   for(let r=0;r<rows;r++)h+=cats.map(({c,ci})=>{const q=c.items[r];if(!q)return '<div></div>';const empty=!q.q;const d=st.done[q.id];return `<button type="button" class="tile ${d?'done':''} ${empty?'empty':''}" data-ci="${ci}" data-r="${r}" aria-label="${esc(c.name)} für ${q.pts}"><b>${q.pts}</b><small>${empty?'noch leer':esc(q.fwd&&q.type==='audio'?'Titelmusik':TYPES[q.type])}</small></button>`}).join('');
   if(edit)h+=cats.map(({c,ci})=>`<div class="acts" style="justify-content:center"><button type="button" data-add="${ci}">+ Feld</button><button type="button" data-del="${ci}">Löschen</button></div>`).join('');
   h+=`</section>`;}
-  h+=`<div class="ctl"><button type="button" class="g" id="nextT">Nächstes Team ist dran</button><button type="button" id="standB">Spielstand</button><button type="button" id="cerB">🏆 Siegerehrung</button><button type="button" id="qrB" class="notv">📱 Handys verbinden</button><button type="button" id="tvOn" class="notv">📺 Fernseh-Modus</button><button type="button" id="undo" class="undo" ${st.log.length?'':'disabled'} title="Letzte Wertung rückgängig" aria-label="Letzte Wertung rückgängig">↶<span class="notv"> Rückgängig</span></button></div>`;
+  h+=`<div class="ctl"><button type="button" id="toStart" title="Zurück zum Startbildschirm (Punkte bleiben erhalten)">← Startbildschirm</button><button type="button" class="g" id="nextT">Nächstes Team ist dran</button><button type="button" id="standB">Spielstand</button><button type="button" id="cerB">🏆 Siegerehrung</button><button type="button" id="qrB" class="notv">📱 Handys verbinden</button><button type="button" id="tvOn" class="notv">📺 Fernseh-Modus</button><button type="button" id="undo" class="undo" ${st.log.length?'':'disabled'} title="Letzte Wertung rückgängig" aria-label="Letzte Wertung rückgängig">↶<span class="notv"> Rückgängig</span></button></div>`;
   h+=`<ol class="log" reversed>${st.log.slice().reverse().slice(0,8).map(l=>`<li>${esc(l.txt)}</li>`).join('')}</ol>`;
   $('app').innerHTML=h;
 }
@@ -1421,6 +1421,7 @@ document.addEventListener('click',async e=>{
     case 'pPic':{const e=encStrokes();if(!e){$('pMsg').textContent='Noch nichts gemalt.';break}sendAns('Bild',e.match(/[^]{1,900}/g).slice(0,3));break}
     case 'pSend':{const h=host(),v=$('pA').value.trim();if(!h?.q||!v||!room)break;pSent={qid:h.q.id,ans:v.slice(0,300)};room.presence({role:'player',name:pl.name,team:pl.team,qid:pSent.qid,ans:pSent.ans,d:null,at:Date.now()}).catch(()=>{});$('pMsg').textContent='Gesendet: „'+pSent.ans+'“. Bis zur Auflösung kannst du sie noch ändern.';break}
     case 'bSetup':$('dlg').close();renderSetupFromState();break;
+    case 'toStart':stopAll();renderSetupFromState();window.scrollTo(0,0);break;
     case 'bData':showData();break;
     case 'bMusic':case 'mTog':MUSIC.toggle();break;
     case 'bJoy':showJoyVoice();break;
