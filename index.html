@@ -843,13 +843,13 @@ function renderSetup(){
   ${GOK.titel?`<img class="titleimg" src="${GOK.titel}" alt="Weihnachtsquiz">`:''}
   <div class="stage">${CHARS.map((c,i)=>`${i===3?TREE:''}<figure data-ch="${c.id}" style="--d:${(i*-.47).toFixed(2)}s">${figure(c.id,'anim')}<figcaption><span>${c.name}</span></figcaption></figure>`).join('')}</div>
   <p class="onl" id="onl" aria-live="polite">${onlTxt()}</p>
-  <div class="drawbar"><button type="button" class="g" id="draw">${drawn?'Nochmal losen':'Teams auslosen'}</button><p class="note">Jedes Team bekommt einen Elch, einen Engel und einen Wichtel.</p></div>
+  <div class="drawbar"><button type="button" class="g" id="draw">${drawn?'Losen':'Teams auslosen'}</button><p class="note">Jedes Team bekommt einen Elch, einen Engel und einen Wichtel.</p></div>
   <div class="tdraw">${[0,1].map(i=>{const h=THEMES.find(x=>x.k===pickTheme[i]);return `<div class="tpanel" id="tp${i}" style="--tc:${h.c};--t1:${h.a};--t2:${h.b}"><label>Teamname</label>
     <div class="thm" role="group" aria-label="Teamname Team ${i+1}">${THEMES.map(x=>`<button type="button" data-theme="${i}:${x.k}" style="--ha:${x.a};--hb:${x.b};--hc:${x.c}" class="${x.k===pickTheme[i]?'sel':''}" ${x.k===pickTheme[1-i]?'disabled':''}>${x.i} ${esc(x.n.replace('Team ',''))}</button>`).join('')}</div>
     <div class="reels">${[0,1,2].map(k=>`<div class="reel" id="r${i}${k}">${drawn?figure(drawn[i].chars[k])+`<span class="rn">${CH[drawn[i].chars[k]].name}</span>`:'<span>?</span>'}</div>`).join('')}</div>
     <p class="mem" id="mem${i}" aria-live="polite">${esc(mem(drawn?.[i]))}</p></div>`}).join('')}</div>
   <div class="nrnd" role="group" aria-label="Anzahl Runden"><span>Wie viele Runden?</span>${[2,3].map(n=>`<button type="button" data-nr="${n}" class="${maxRounds()===n?'sel':''}" aria-pressed="${maxRounds()===n}">${n} Runden</button>`).join('')}<small>Runde 3 kannst du auch nach Runde 2 noch dazunehmen oder weglassen.</small></div>
-  <div class="row" style="justify-content:center"><button type="button" class="p" id="go" ${drawn?'':'disabled'}>${st.teams.length?'Weiterspielen':'Spiel starten'}</button></div>
+  <div class="row" style="justify-content:center"><button type="button" class="p" id="go" ${drawn?'':'disabled'}>${st.teams.length?'Los geht\'s':'Spiel starten'}</button></div>
   <p class="note" style="text-align:center">Du spielst mit und willst nur deine Antworten eingeben? <button type="button" id="toPlayer">Mit dem Handy mitspielen</button></p></section>`;
   armSetupMusic();updOnl();
 }
@@ -862,7 +862,7 @@ function doDraw(){
   [0,1].forEach(i=>{$('mem'+i).textContent='';[0,1,2].forEach(k=>{
     const el=$('r'+i+k);el.classList.remove('hit');const stopAt=reduce?150*(k*2+i+1):1000+k*900+i*400,t0=performance.now();let last='';
     const tick=()=>{if(!el.isConnected){spinning=false;return}const t=performance.now()-t0;
-      if(t>=stopAt){el.innerHTML=figure(res[i][k])+`<span class="rn">${CH[res[i][k]].name}</span>`;el.classList.add('hit');if(--left===0){freshDraw=true;drawn=res.map((c,j)=>({chars:c}));[0,1].forEach(j=>$('mem'+j).textContent=res[j].map(id=>CH[id].name).join(', '));spinning=false;$('go').disabled=false;$('draw').disabled=false;$('draw').textContent='Nochmal losen'}return}
+      if(t>=stopAt){el.innerHTML=figure(res[i][k])+`<span class="rn">${CH[res[i][k]].name}</span>`;el.classList.add('hit');if(--left===0){freshDraw=true;drawn=res.map((c,j)=>({chars:c}));[0,1].forEach(j=>$('mem'+j).textContent=res[j].map(id=>CH[id].name).join(', '));spinning=false;$('go').disabled=false;$('draw').disabled=false;$('draw').textContent='Losen'}return}
       let n;do n=CHARS[Math.floor(Math.random()*6)].id;while(n===last);last=n;el.innerHTML=figure(n,'spin');
       setTimeout(tick,stopAt-t<450?170:75)};
     tick()})});
