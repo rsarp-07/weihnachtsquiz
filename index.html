@@ -1130,7 +1130,7 @@ function mkPeerRoom(){
     peer.on('connection',c=>{if(!isHost){c.close();return}
       c.on('data',m=>fromPlayer(c.peer,m,c));
       c.on('close',()=>{const e=conns.get(c.peer);if(e&&e.c===c)e.c=null});c.on('error',()=>{})});
-    peer.on('error',err=>{if(err.type==='peer-unavailable'){if(!isHost)setTimeout(dial,4000)}else if(['unavailable-id','network','server-error','socket-error','socket-closed'].includes(err.type)){status='off';conn();try{peer.destroy()}catch{}setTimeout(start,4000)}});
+    peer.on('error',err=>{if(err.type==='peer-unavailable'){if(!isHost)setTimeout(dial,4000)}else if(err.type==='unavailable-id'){status='dup';conn();try{peer.destroy()}catch{}setTimeout(start,5000)}else if(['network','server-error','socket-error','socket-closed'].includes(err.type)){status='off';conn();try{peer.destroy()}catch{}setTimeout(start,4000)}});
     peer.on('disconnected',()=>{try{peer.reconnect()}catch{}})}
   function dial(){if(isHost||!peer||peer.destroyed||hostConn?.open)return;
     const c=peer.connect(HID,{reliable:true});hostConn=c;
@@ -1508,7 +1508,7 @@ function hostState(){const q=liveQ;return {role:'host',teams:st.teams.map(t=>({n
 function pushHost(){if(room&&mode==='host')room.presence(hostState()).catch(()=>{})}
 function sync(){if(!room)return;if(mode==='host'){room.presence({name:null,team:null,qid:null,ans:null,at:null}).catch(()=>{});pushHost()}else room.presence({role:'player',name:pl.name||null,team:pl.team>=0?pl.team:null,teams:null,q:null}).catch(()=>{})}
 function conn(){const el=$('conn');if(mode!=='host'){el.textContent='';return}
-  el.textContent=roomState==='off'?'Handy-Eingabe auf diesem Gerät nicht verfügbar':roomState==='wait'||room?.status?.()==='wait'?'Handy-Verbindung wird aufgebaut …':room?.status?.()==='off'?'Verbindungsdienst nicht erreichbar – Internet prüfen':`Handys verbunden: ${onlIds().size}`}
+  el.textContent=roomState==='off'?'Handy-Eingabe auf diesem Gerät nicht verfügbar':roomState==='wait'||room?.status?.()==='wait'?'Handy-Verbindung wird aufgebaut …':room?.status?.()==='off'?'Verbindungsdienst nicht erreichbar – Internet prüfen':room?.status?.()==='dup'?'⚠ Das Quiz ist noch in einem anderen Tab oder Fenster offen. Bitte dort schließen – die Handys verbinden sich sonst mit dem anderen Tab.':`Handys verbunden: ${onlIds().size}`}
 function renderLive(){
   const el=$('live');if(!el)return;
   if(!liveQ||!room){el.hidden=true;return}
