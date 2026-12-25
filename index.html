@@ -1665,7 +1665,7 @@ function stopVoice(){bookRun++;try{rvAudio?.pause()}catch{}rvAudio=null;try{ttsN
 /* Eigene Aufnahme der Regeln (bleibt nur in diesem Browser) */
 const RV='rules-voice',DEEP=[1,.9,.8];let rvBlob,rvAudio=null,rec=null;
 function showRulesVoice(){stopAll();stopVoice();
-  $('card').innerHTML=`<h2>Stimme für die Spielregeln</h2><p class="note" id="rvState"></p><p class="note">Lest diesen Text ein, am besten mit tiefer Weihnachtsmann-Stimme. Oder wählt eine fertige Audiodatei, z. B. ein Sprachmemo vom Handy. Ohne Aufnahme liest eine Claude-Stimme vor.</p>
+  $('card').innerHTML=`<h2>Stimme für die Spielregeln</h2><p class="note" id="rvState"></p><p class="note">Lest diesen Text ein, am besten mit tiefer Weihnachtsmann-Stimme. Oder wählt eine fertige Audiodatei, z. B. ein Sprachmemo vom Handy. ${GH?'Ohne Aufnahme bleibt das Regelbuch stumm, dann liest du selbst vor.':'Ohne Aufnahme liest eine Claude-Stimme vor.'}</p>
   <ol class="rvtext">${rulesText().map(l=>`<li>${esc(l)}</li>`).join('')}</ol>
   <div class="row"><button type="button" id="rvRec">● Aufnahme starten</button><label class="filebtn">Audiodatei wählen<input type="file" accept="audio/*" id="rvFile"></label><button type="button" id="rvPlay">▶ Anhören</button><button type="button" id="rvDel">Aufnahme löschen</button></div>
   <div class="row"><label for="rvDeep" style="margin:0">Stimme tiefer machen</label><select id="rvDeep" style="width:auto">${['Nein','Etwas','Stark'].map((t,i)=>`<option value="${i}" ${rvDeep()===i?'selected':''}>${t}</option>`).join('')}</select></div>
