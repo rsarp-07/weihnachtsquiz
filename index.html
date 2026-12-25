@@ -849,7 +849,6 @@ function renderSetup(){
     <p class="mem" id="mem${i}" aria-live="polite">${esc(mem(drawn?.[i]))}</p></div>`}).join('')}</div>
   <div class="nrnd" role="group" aria-label="Anzahl Runden"><span>Wie viele Runden?</span>${[2,3].map(n=>`<button type="button" data-nr="${n}" class="${maxRounds()===n?'sel':''}" aria-pressed="${maxRounds()===n}">${n} Runden</button>`).join('')}<small>Runde 3 kannst du auch nach Runde 2 noch dazunehmen oder weglassen.</small></div>
   <div class="row" style="justify-content:center"><button type="button" class="p" id="go" ${drawn?'':'disabled'}>${st.teams.length?'Weiterspielen':'Spiel starten'}</button></div>
-  ${qrBox()}
   <p class="note" style="text-align:center">Du spielst mit und willst nur deine Antworten eingeben? <button type="button" id="toPlayer">Mit dem Handy mitspielen</button></p></section>`;
   armSetupMusic();updOnl();
 }
@@ -1620,7 +1619,7 @@ function pApp(h){$('app').innerHTML=h;bindCanvas()}
 function sendAns(v,d=null){const h=host();if(!h?.q||!room)return;pSent={qid:h.q.id,ans:String(v).slice(0,300)};room.presence({role:'player',name:pl.name,team:pl.team,qid:pSent.qid,ans:pSent.ans,d,at:Date.now()}).catch(()=>{});if(!d){pKey='';renderPlayer()}else{const m=$('pMsg');if(m)m.textContent='Gesendet. Du kannst weitermalen und erneut senden.'}}
 /* Wer ist schon per Handy dabei? */
 function onlIds(){const s=new Set();for(const p of peers){const r=p.presence;if(p.sameTab||r?.role!=='player'||!r.name)continue;const id=idOf(r.name);if(id)s.add(id)}return s}
-function onlTxt(){if(!room)return '';const ids=onlIds();return ids.size?`📱 Mit dem Handy dabei: ${CHARS.filter(c=>ids.has(c.id)).map(c=>esc(c.name)).join(', ')} (${ids.size} von ${CHARS.length})`:'📱 Noch kein Handy verbunden. QR-Code unten scannen.'}
+function onlTxt(){if(!room)return '';const ids=onlIds();return ids.size?`📱 Mit dem Handy dabei: ${CHARS.filter(c=>ids.has(c.id)).map(c=>esc(c.name)).join(', ')} (${ids.size} von ${CHARS.length})`:'📱 Noch kein Handy verbunden. QR-Code über „📱 Handys verbinden“ scannen.'}
 function updOnl(){const ids=onlIds();document.querySelectorAll('.stage figure[data-ch]').forEach(f=>f.classList.toggle('on',ids.has(f.dataset.ch)));document.querySelectorAll('.onl').forEach(el=>el.innerHTML=onlTxt())}
 function onRoom(){
   if(mode==='player'){if(pKey!=='join'||!$('pName'))renderPlayer();else{const n=$('pHostNote');if(n)n.textContent=host()?'✓ Spielleitung verbunden.':'Spielleitung noch nicht gefunden. Du kannst trotzdem schon beitreten.'}}
