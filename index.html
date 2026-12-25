@@ -1123,24 +1123,24 @@ function mkPeerRoom(){
     if(c)e.c=c;const fresh=!e.p;e.p={...m.p,role:'player'};e.at=e.seen=Date.now();if(fresh||m.hi)send(id,e.c,{t:'h',p:me});emit()}
   function fromHost(m){if(!m||m.t!=='h'||!m.p||typeof m.p!=='object')return;hostSeen=Date.now();hostPeer={kind:'viewer',sameTab:false,presence:{...m.p,role:'host'},updatedAt:hostSeen};emit()}
   function start(){
-    peer=isHost?new Peer(HID,opt):new Peer(opt);
+    peer=new Peer(isHost?HID:'wq-p-'+RID+'-'+Math.random().toString(36).slice(2,10),opt);
     peer.on('open',()=>{status='on';conn();
       peer.socket.on('message',x=>{if(x&&x.type==='CANDIDATE'&&x.payload&&x.payload.wq&&x.src){if(isHost)fromPlayer(x.src,x.payload.wq,null);else if(x.src===HID)fromHost(x.payload.wq)}});
       if(!isHost){relay(HID,{t:'p',p:me,hi:1});dial()}});
     peer.on('connection',c=>{if(!isHost){c.close();return}
       c.on('data',m=>fromPlayer(c.peer,m,c));
       c.on('close',()=>{const e=conns.get(c.peer);if(e&&e.c===c)e.c=null});c.on('error',()=>{})});
-    peer.on('error',err=>{if(err.type==='peer-unavailable'){if(!isHost)setTimeout(dial,4000)}else if(err.type==='unavailable-id'){status='dup';conn();try{peer.destroy()}catch{}setTimeout(start,5000)}else if(['network','server-error','socket-error','socket-closed'].includes(err.type)){status='off';conn();try{peer.destroy()}catch{}setTimeout(start,4000)}});
+    peer.on('error',err=>{lastErr=String(err.type||'').slice(0,30);if(err.type==='peer-unavailable'){if(!isHost)setTimeout(dial,4000)}else if(err.type==='unavailable-id'){status=isHost?'dup':'wait';conn();try{peer.destroy()}catch{}setTimeout(start,5000)}else if(['network','server-error','socket-error','socket-closed'].includes(err.type)){status='off';conn();try{peer.destroy()}catch{}setTimeout(start,4000)}});
     peer.on('disconnected',()=>{try{peer.reconnect()}catch{}})}
   function dial(){if(isHost||!peer||peer.destroyed||hostConn?.open)return;
     const c=peer.connect(HID,{reliable:true});hostConn=c;
     c.on('open',()=>send(HID,c,{t:'p',p:me}));
     c.on('data',m=>fromHost(m));
     c.on('close',()=>{if(hostConn===c){hostConn=null;setTimeout(dial,5000)}});c.on('error',()=>{})}
-  let status='wait';start();
+  let status='wait',lastErr='';start();
   setInterval(()=>{if(isHost){for(const [id,e] of conns)if(e.p&&!e.c?.open)relay(id,{t:'h',p:me});const now=Date.now();for(const [id,e] of conns)if(!e.c?.open&&now-e.seen>60000)conns.delete(id)}else send(HID,hostConn,{t:'p',p:me});emit()},10000);
   return {presence(patch){me={...me,...patch};if(isHost){for(const [id,e] of conns)if(e.p)send(id,e.c,{t:'h',p:me})}else send(HID,hostConn,{t:'p',p:me});return Promise.resolve()},
-    onPeers(f){fn=f;setTimeout(emit,0)},status:()=>status}}
+    onPeers(f){fn=f;setTimeout(emit,0)},status:()=>status,err:()=>lastErr}}
 function qrSvg(text){try{const q=qrcode(0,'M');q.addData(text);q.make();return q.createSvgTag({cellSize:4,margin:2,scalable:true,alt:'QR-Code zum Quiz'})}catch{return ''}}
 function qrBox(){return `<div class="qrbox">${qrSvg(APP_URL)}<div><b>Handys verbinden</b><p>${GH?'Jeder scannt den QR-Code mit der Handy-Kamera und wählt seine Figur. Keine Anmeldung nötig. Am besten sind alle im selben WLAN wie der Laptop.':'Ein Handy pro Team. Öffnet der QR-Code nur die Claude-App: Link im Browser (Safari/Chrome) eintippen, dort bei Claude anmelden, „Mit dem Handy mitspielen“ tippen.'}</p><p class="qrurl">${APP_URL.replace('https://','')}</p>${GH?`<p class="note pdiag">${diagTxt()}</p>`:''}</div></div>`}
 function showQR(){stopAll();$('card').innerHTML=`<h2>Handys verbinden</h2>${qrBox()}<p class="onl">${onlTxt()}</p><p class="note" style="text-align:center">${GH?'Laptop-Seite bitte offen lassen, sonst bricht die Verbindung ab.':'Verbinden können sich nur Personen, die du zu diesem Quiz eingeladen hast.'}</p><div class="row" style="justify-content:center"><button type="button" id="close">Schließen</button></div>`;if(!$('dlg').open)$('dlg').showModal()}
@@ -1507,7 +1507,7 @@ function host(){let b=null;for(const p of peers){if(p.sameTab||p.presence?.role!
 function hostState(){const q=liveQ;return {role:'host',teams:st.teams.map(t=>({n:String(t.name).slice(0,60),s:t.score,c:charsOf(t),k:String(t.theme||'').slice(0,20)})),tu:st.teams.length?st.turn%st.teams.length:0,r:st.round??1,tl:st.teams.map((t,i)=>tipsLeft(i)),q:q&&q.q?{id:q.id,w:warm||undefined,j:jokerPres(q),tl:NOJOKER.includes(q.type)||warm?null:st.teams.map((t,i)=>tipsLeft(i)),sp:surpriseOf(q.id),c:String(data.cats[cur.ci]?.name||'').slice(0,80),p:q.pts,t:String(q.q).slice(0,900),y:q.type,o:accepting,x:q.type==='aktion'?String(q.secret||'').slice(0,300):'',m:(()=>{const sh=shape(q.type,q.opts);return sh?{L:(sh.L||[]).map(x=>x.slice(0,120)),R:sh.R.map(x=>x.slice(0,120))}:null})()}:null}}
 function pushHost(){if(room&&mode==='host')room.presence(hostState()).catch(()=>{})}
 function sync(){if(!room)return;if(mode==='host'){room.presence({name:null,team:null,qid:null,ans:null,at:null}).catch(()=>{});pushHost()}else room.presence({role:'player',name:pl.name||null,team:pl.team>=0?pl.team:null,teams:null,q:null}).catch(()=>{})}
-function diagTxt(){if(!GH)return '';const st=room?.status?.();return `Spielcode ${RID} · Server: ${!room?'lädt …':st==='on'?'verbunden':st==='off'?'nicht erreichbar':st==='dup'?'doppelt geöffnet':'verbinde …'}${mode==='player'?' · Spielleitung: '+(host()?'gefunden':'nicht gefunden'):''}`}
+function diagTxt(){if(!GH)return '';const st=room?.status?.();return `Spielcode ${RID} · Server: ${!room?'lädt …':st==='on'?'verbunden':st==='off'?'nicht erreichbar'+(room?.err?.()?' ('+room.err()+')':''):st==='dup'?'doppelt geöffnet':'verbinde …'}${mode==='player'?' · Spielleitung: '+(host()?'gefunden':'nicht gefunden'):''}`}
 function conn(){document.querySelectorAll('.pdiag').forEach(x=>x.textContent=diagTxt());const el=$('conn');if(mode!=='host'){el.textContent='';return}
   el.textContent=roomState==='off'?'Handy-Eingabe auf diesem Gerät nicht verfügbar':roomState==='wait'||room?.status?.()==='wait'?'Handy-Verbindung wird aufgebaut …':room?.status?.()==='off'?'Verbindungsdienst nicht erreichbar – Internet prüfen':room?.status?.()==='dup'?'⚠ Das Quiz ist noch in einem anderen Tab oder Fenster offen. Bitte dort schließen – die Handys verbinden sich sonst mit dem anderen Tab.':`Handys verbunden: ${onlIds().size}`}
 function renderLive(){
@@ -1563,7 +1563,7 @@ function renderPlayer0(){
     <input type="hidden" id="pName" value="${esc(idOf(pl.name)?pl.name:'')}">
     <p class="note">Dein Team musst du nicht wählen: Die Spielleitung lost die Teams aus, danach geht es hier automatisch weiter.</p>
     <p class="note" id="pErr" aria-live="polite"></p>
-    <div class="row"><button type="button" class="p" id="pJoin">Beitreten</button><button type="button" id="toHost">Ich bin die Spielleitung</button></div><p class="note pdiag">${diagTxt()}</p></section>`;
+    <div class="row"><button type="button" class="p" id="pJoin">Beitreten</button>${GH?'':'<button type="button" id="toHost">Ich bin die Spielleitung</button>'}</div><p class="note pdiag">${diagTxt()}</p></section>`;
     return}
   const q=h?.q, key=h?(q?q.id+'|'+q.o+'|'+q.y+'|'+(pSecretQ===q.id)+'|'+JSON.stringify(q.m||'').length+'|'+JSON.stringify(q.j||'')+'|'+JSON.stringify(q.tl||'')+'|'+(q.sp||''):'none'):'nohost';
   const tn=teams[pl.team]?.n||'Team '+(pl.team+1);
